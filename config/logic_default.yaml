@@ -1,0 +1,576 @@
+# =====================================================================================================
+#  DEFAULT LOGIC - how every template column is filled.            (ported from your main.py)
+#  Reference a source column as  [Name.Column label]  where Name is one of:
+#     Link Info      the Link Information file (one output row per link, or per TX frequency)
+#     NE Site / FE Site        Site Data row of the near / far end site
+#     NE Route / FE Route      Service Route row of the near / far end site
+#     Channel        [Channel.Near End] / [Channel.Far End] = the TX frequency of the current output row
+#  Rules with a "column:" fill that template column. Rules without it are helpers used by other rules.
+#  You normally edit rules in the app (Mapping tab). Your changes are saved in logic_user.yaml.
+# =====================================================================================================
+
+# ---------------------------------------------------------------- helper rules
+IS SD LINK:
+  description: "True when the protection is space diversity (SD) and not HSB"
+  type: expression
+  expression: 'CONTAINS([Link Info.Protection], "SD") and not CONTAINS([Link Info.Protection], "HSB")'
+  allow_blank_inputs: true
+
+NO SD VALUE:
+  description: "What the SD antenna columns get when the link has no space diversity"
+  type: expression
+  expression: '0'
+  confirm: true
+  evidence: "THREE different answers exist: main.py writes 0.  The template's Fields Dictionary says 'set as NA if no SD antenna'.  Your master (6,757 rows) has the cells EMPTY for links without SD. Change this one rule to  0  or  \"NA\"  or  \"\"  (empty). It feeds all 12 SD columns."
+  example: "0"
+
+REGION NAME:
+  description: "Region wording used by the template list (Central, East, North, South, West)"
+  type: patterns
+  input: '[Link Info.Region]'
+  patterns:
+    - {match: 'central', result: 'Central'}
+    - {match: 'north', result: 'North'}
+    - {match: 'south', result: 'South'}
+    - {match: 'east', result: 'East'}
+    - {match: 'west', result: 'West'}
+  default: '@input'
+  allow_blank_inputs: true
+
+SITE TYPE:
+  description: "Site Data 'Site Type' -> template Site Types list"
+  type: patterns
+  input: '[NE Site.Site Type]'
+  patterns:
+    - {match: 'optical', result: 'Fiber'}
+    - {match: 'access', result: 'MW'}
+    - {match: 'satellite', result: 'VSAT'}
+  default: '@input'
+  allow_blank_inputs: true
+
+PROTECTION:
+  description: "Protection wording exactly as main.py map_protection (first matching line wins)"
+  type: patterns
+  input: '[Link Info.Protection]'
+  patterns:
+    - {match: '4\s*\*\s*\(.*1\+1.*\)\s*HSB|4\s*\*\s*\(.*1\+1\s*HSB\s*\)|4\+4 ?HSB', result: '4+4 HSB'}
+    - {match: '2\s*\*\s*\(.*1\+1.*\)\s*HSB|2\s*\*\s*\(.*1\+1\s*HSB\s*\)|2\+2 ?HSB', result: '2+2 HSB'}
+    - {match: '1\+1\s*HSB|1\s*\*\s*\(.*1\+1.*\)\s*HSB|1\s*\*\s*\(.*1\+1\s*HSB\s*\)', result: '1+1 HSB'}
+    - {match: '4\s*\*\s*\(.*1\+1\s*SD.*\)|4\+4 ?SD', result: '4+4 SD'}
+    - {match: '2\s*\*\s*\(.*1\+1\s*SD.*\)|2\+2 ?SD', result: '2+2 SD'}
+    - {match: '1\+1\s*SD', result: '1+1 SD'}
+    - {match: '^\s*1\+0\s*$', result: '1+0'}
+  default: '@input'
+  allow_blank_inputs: true
+  example: "2*(1+1HSB)  ->  2+2 HSB"
+
+# ---------------------------------------------------------------- Connectivity Information
+Vendor:
+  column: Vendor
+  update: keep
+  description: "Always Huawei"
+  expression: '"Huawei"'
+  kind: text
+  example: "Huawei"
+
+Region:
+  column: Region
+  description: "Region of the link. Link Information 'Region'; if empty, the near-end site's region from Site Data"
+  expression: 'APPLY("REGION NAME", [Link Info.Region]) if not ISBLANK([Link Info.Region]) else APPLY("REGION NAME", [NE Site.Region])'
+  kind: text
+  allow_blank_inputs: true
+  confirm: true
+  evidence: "main.py copied 'Region' as written (e.g. 'Central Region'), but the template list only accepts Central / East / North / South / West, so this rule maps it to those words. ALSO CHECK: Link Information says 'South Region' for the West-side sites (IDs starting WR_), while your master says 'West' for them: 98.6% of your 6,757 master rows follow 'first letter of the Near End: C=Central E=East N=North S=South W=West'. If that is the rule you want, change this expression to e.g.  LOOKUP(\"REGION BY PREFIX\", LEFT(TRANSFORM_ID([Link Info.Site 1 ID]), 1)). Tell me and I will add it."
+  example: "South Region  ->  South"
+
+Near End:
+  column: Near End
+  description: "Site 1 ID without the R_ (CR_0206 -> C0206)"
+  expression: 'TRANSFORM_ID([Link Info.Site 1 ID])'
+  kind: text
+  required: true
+  example: "CR_0206  ->  C0206"
+
+Far End:
+  column: Far End
+  description: "Site 2 ID without the R_"
+  expression: 'TRANSFORM_ID([Link Info.Site 2 ID])'
+  kind: text
+  required: true
+  example: "CR_0465  ->  C0465"
+
+FON:
+  column: FON
+  description: "Root site of the near-end site from the Service Route file (without R_)"
+  expression: 'TRANSFORM_ID([NE Route.Root Site])'
+  kind: text
+  allow_blank_inputs: true
+  example: "CR_0100  ->  C0100"
+
+FON Type:
+  column: FON Type
+  update: keep
+  description: "Always Seamless"
+  expression: '"Seamless"'
+  kind: text
+  example: "Seamless"
+
+Near End Type:
+  column: Near End Type
+  description: "Type of the near-end site from Site Data"
+  expression: 'APPLY("SITE TYPE", [NE Site.Site Type])'
+  kind: text
+  allow_blank_inputs: true
+  confirm: true
+  evidence: "main.py wrote 'FON' for Optical sites, but 'FON' is not in the template's Site Types list (Business, Fiber, MW, Repeater, Cable). In your master: Site Data 'Access' = MW in 100% of 219 matching links, 'Optical' = Fiber in 110 of 110. 'Satellite' = VSAT in your master (3 of 4 sites). 'Repeater' / 'Cable' / 'Business' are not in Site Data, so those stay manual. Is Optical->Fiber, Access->MW, Satellite->VSAT correct?"
+  example: "Access -> MW     Optical -> Fiber"
+
+Far End Type:
+  column: Far End Type
+  description: "Type of the far-end site from Site Data"
+  expression: 'APPLY("SITE TYPE", [FE Site.Site Type])'
+  kind: text
+  allow_blank_inputs: true
+  confirm: true
+  evidence: "Same rule as Near End Type, applied to the far-end site."
+  example: "Access -> MW     Optical -> Fiber"
+
+NE Latitude:
+  column: NE Latitude
+  description: "Near-end site latitude from Site Data"
+  expression: '[NE Site.Latitude]'
+  kind: number
+  example: "29.37512"
+
+NE Longitude:
+  column: NE Longitude
+  description: "Near-end site longitude from Site Data"
+  expression: '[NE Site.Longitude]'
+  kind: number
+  example: "47.98134"
+
+FE Latitude:
+  column: FE Latitude
+  description: "Far-end site latitude from Site Data"
+  expression: '[FE Site.Latitude]'
+  kind: number
+  example: "29.30211"
+
+FE Longitude:
+  column: FE Longitude
+  description: "Far-end site longitude from Site Data"
+  expression: '[FE Site.Longitude]'
+  kind: number
+  example: "47.90012"
+
+Path Length (Km):
+  column: Path Length (Km)
+  description: "Link distance in km"
+  expression: '[Link Info.Distance(km)]'
+  kind: number
+  example: "3.37"
+
+Vendor Link ID:
+  column: Vendor Link ID
+  description: "Link ID exactly as in Link Information"
+  expression: '[Link Info.Link ID]'
+  kind: text
+  required: true
+  example: "CR_0206-CR_0465-Obligation_AD_KBAND"
+
+Parallel Links Flag:
+  column: Parallel Links Flag
+  description: "Parallel when the same Site 1 / Site 2 pair appears on more than one link in the Link Information file, else Single"
+  expression: '"Parallel" if COUNT_SAME("Site 1 ID", "Site 2 ID") > 1 else "Single"'
+  kind: text
+  allow_blank_inputs: true
+  confirm: true
+  evidence: "This is main.py's rule: it only counts links inside THIS Link Information file. Your master counts across the whole database (that rule agrees with 203 of the 219 links already in your master; main.py's rule agrees with 156). If a link's parallel partner is already in the template but not in the new file, this rule says Single. Do you want the count to include the links already in the template?"
+  example: "Parallel   (2 links between the same sites)"
+
+Link Function:
+  column: Link Function
+  update: keep
+  description: "Always Mobile"
+  expression: '"Mobile"'
+  kind: text
+  example: "Mobile"
+
+# ---------------------------------------------------------------- Antenna Information
+NE Elevation (m):
+  column: NE Elevation (m)
+  description: "Site 1 elevation"
+  expression: '[Link Info.Site 1 Elevation(m)]'
+  kind: number
+  example: "42"
+
+FE Elevation (m):
+  column: FE Elevation (m)
+  description: "Site 2 elevation"
+  expression: '[Link Info.Site 2 Elevation(m)]'
+  kind: number
+  example: "38"
+
+NE Antenna Model:
+  column: NE Antenna Model
+  description: "Site 1 antenna model"
+  expression: '[Link Info.Site 1 Antenna Model]'
+  kind: text
+  example: "ANT-0.6m"
+
+NE Antenna Diameter (m):
+  column: NE Antenna Diameter (m)
+  description: "Site 1 antenna diameter"
+  expression: '[Link Info.Site 1 Antenna Diameter(m)]'
+  kind: number
+  example: "0.6"
+
+NE Antenna Height (m):
+  column: NE Antenna Height (m)
+  description: "Site 1 antenna height"
+  expression: '[Link Info.Site 1 Antenna Height(m)]'
+  kind: number
+  example: "30"
+
+NE Antenna Gain (dB):
+  column: NE Antenna Gain (dB)
+  description: "Site 1 antenna gain"
+  expression: '[Link Info.Site 1 Antenna Gain(dBi)]'
+  kind: number
+  example: "38.5"
+
+NE Azimuth (°):
+  column: NE Azimuth (°)
+  description: "Site 1 antenna azimuth"
+  expression: '[Link Info.Site 1 Antenna Azimuth(°)]'
+  kind: number
+  example: "211.4"
+
+NE Antenna Tilt:
+  column: NE Antenna Tilt
+  description: "Site 1 vertical angle (tilt)"
+  expression: '[Link Info.Site 1 Vertical Angle(°)]'
+  kind: number
+  confirm: true
+  evidence: "main.py read the tilt from a FIXED column position (DP). In today's Link Information file that position is 'Site 2 Vertical Angle(°)(Diversity Antenna)' - the wrong column. This rule uses the label 'Site 1 Vertical Angle(°)' (the label main.py itself defined but did not use). Against your master it matches 91% of links."
+  example: "-0.8"
+
+FE Antenna Model:
+  column: FE Antenna Model
+  description: "Site 2 antenna model"
+  expression: '[Link Info.Site 2 Antenna Model]'
+  kind: text
+  example: "ANT-0.6m"
+
+FE Antenna Diameter (m):
+  column: FE Antenna Diameter (m)
+  description: "Site 2 antenna diameter"
+  expression: '[Link Info.Site 2 Antenna Diameter(m)]'
+  kind: number
+  example: "0.6"
+
+FE Antenna Height (m):
+  column: FE Antenna Height (m)
+  description: "Site 2 antenna height"
+  expression: '[Link Info.Site 2 Antenna Height(m)]'
+  kind: number
+  example: "25"
+
+FE Antenna Gain (dB):
+  column: FE Antenna Gain (dB)
+  description: "Site 2 antenna gain"
+  expression: '[Link Info.Site 2 Antenna Gain(dBi)]'
+  kind: number
+  example: "38.5"
+
+FE Azimuth (°):
+  column: FE Azimuth (°)
+  description: "Site 2 antenna azimuth"
+  expression: '[Link Info.Site 2 Antenna Azimuth(°)]'
+  kind: number
+  example: "31.4"
+
+FE Antenna Tilt:
+  column: FE Antenna Tilt
+  description: "Site 2 vertical angle (tilt)"
+  expression: '[Link Info.Site 2 Vertical Angle(°)]'
+  kind: number
+  confirm: true
+  evidence: "Same correction as NE Antenna Tilt: label 'Site 2 Vertical Angle(°)' instead of main.py's fixed column DQ (now 'Site 1 Antenna Gain(dBi)')."
+  example: "0.5"
+
+NE SD Antenna Model:
+  column: NE SD Antenna Model
+  description: "Site 1 diversity antenna model - only for space-diversity links"
+  expression: '[Link Info.Site 1 Diversity Antenna Model] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  allow_blank_inputs: true
+  example: "ANT-0.6m   (or 0 when not SD)"
+
+NE SD Antenna Diameter (m):
+  column: NE SD Antenna Diameter (m)
+  description: "Site 1 diversity antenna diameter"
+  expression: '[Link Info.Site 1 Diversity Antenna Diameter(m)] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  kind: number
+  allow_blank_inputs: true
+  example: "0.6"
+
+NE SD Antenna Height (m):
+  column: NE SD Antenna Height (m)
+  description: "Site 1 diversity antenna height"
+  expression: '[Link Info.Site 1 Diversity Antenna Height(m)] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  kind: number
+  allow_blank_inputs: true
+  example: "28"
+
+NE SD Antenna Gain (dB):
+  column: NE SD Antenna Gain (dB)
+  description: "Site 1 diversity antenna gain"
+  expression: '[Link Info.Site 1 Diversity Antenna Gain(dBi)] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  kind: number
+  allow_blank_inputs: true
+  example: "38.5"
+
+NE SD Azimuth (°):
+  column: NE SD Azimuth (°)
+  description: "Same azimuth as the main Site 1 antenna (as main.py)"
+  expression: '[Link Info.Site 1 Antenna Azimuth(°)] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  kind: number
+  allow_blank_inputs: true
+  example: "211.4"
+
+NE SD Antenna Tilt:
+  column: NE SD Antenna Tilt
+  description: "Site 1 diversity vertical angle"
+  expression: '[Link Info.Site 1 Vertical Angle(°)(Diversity Antenna)] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  kind: number
+  allow_blank_inputs: true
+  confirm: true
+  evidence: "main.py used fixed column CO (now 'Site 1 Diversity Antenna Model' - wrong). This rule uses the label 'Site 1 Vertical Angle(°)(Diversity Antenna)'."
+  example: "-0.5"
+
+FE SD Antenna Model:
+  column: FE SD Antenna Model
+  description: "Site 2 diversity antenna model"
+  expression: '[Link Info.Site 2 Diversity Antenna Model] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  allow_blank_inputs: true
+  example: "ANT-0.6m   (or 0 when not SD)"
+
+FE SD Antenna Diameter (m):
+  column: FE SD Antenna Diameter (m)
+  description: "Site 2 diversity antenna diameter"
+  expression: '[Link Info.Site 2 Diversity Antenna Diameter(m)] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  kind: number
+  allow_blank_inputs: true
+  example: "0.6"
+
+FE SD Antenna Height (m):
+  column: FE SD Antenna Height (m)
+  description: "Site 2 diversity antenna height"
+  expression: '[Link Info.Site 2 Diversity Antenna Height(m)] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  kind: number
+  allow_blank_inputs: true
+  example: "22"
+
+FE SD Azimuth (°):
+  column: FE SD Azimuth (°)
+  description: "Same azimuth as the main Site 2 antenna (as main.py)"
+  expression: '[Link Info.Site 2 Antenna Azimuth(°)] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  kind: number
+  allow_blank_inputs: true
+  example: "31.4"
+
+FE SD Antenna Tilt:
+  column: FE SD Antenna Tilt
+  description: "Site 2 diversity vertical angle"
+  expression: '[Link Info.Site 2 Vertical Angle(°)(Diversity Antenna)] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  kind: number
+  allow_blank_inputs: true
+  confirm: true
+  evidence: "main.py used fixed column CP (now 'Site 2 Diversity Antenna Model' - wrong). This rule uses the label 'Site 2 Vertical Angle(°)(Diversity Antenna)'."
+  example: "0.4"
+
+FE SD Antenna Gain (dB):
+  column: FE SD Antenna Gain (dB)
+  description: "Site 2 diversity antenna gain"
+  expression: '[Link Info.Site 2 Diversity Antenna Gain(dBi)] if RULE("IS SD LINK") else RULE("NO SD VALUE")'
+  kind: number
+  allow_blank_inputs: true
+  example: "38.5"
+
+# ---------------------------------------------------------------- Link Configuration
+Radio Model:
+  column: Radio Model
+  description: "Site 1 high radio model"
+  expression: '[Link Info.Site 1 High Radio Model]'
+  kind: text
+  example: "RTN 380AX"
+
+Link Type:
+  column: Link Type
+  description: "E-Band from 70 GHz up, otherwise K-Band"
+  expression: '"E-Band" if (TO_NUMBER_OR([Link Info.Frequency Band(GHz)], 0) >= 70 or (TO_NUMBER_OR([Link Info.Frequency Band(GHz)], "x") == "x" and (CONTAINS([Link Info.Frequency Band(GHz)], "80") or CONTAINS([Link Info.Frequency Band(GHz)], "70") or CONTAINS([Link Info.Frequency Band(GHz)], "e")))) else "K-Band"'
+  kind: text
+  allow_blank_inputs: true
+  evidence: "main.py wrote 'E Band' / 'K Band'. The template list (Data Lists > Link Types) spells them 'E-Band' / 'K-Band', so this rule uses the template's spelling."
+  example: "13 GHz -> K-Band     80 GHz -> E-Band"
+
+Link Aggregation Type:
+  column: Link Aggregation Type
+  description: "Single for 1+0, 1+1 HSB and 1+1 SD; anything else Carrier Aggregation"
+  expression: '"" if ISBLANK([Link Info.Protection]) else ("Single" if APPLY("PROTECTION", [Link Info.Protection]) in ["1+0", "1+1 HSB", "1+1 SD"] else "Carrier Aggregation")'
+  kind: text
+  allow_blank_inputs: true
+  example: "2+2 HSB -> Carrier Aggregation"
+
+Link Capacity (Mbps):
+  column: Link Capacity (Mbps)
+  description: "Site 1 planned capacity"
+  expression: '[Link Info.Site 1 Planned Capacity(M)]'
+  kind: number
+  example: "1000"
+
+Reference Modulation:
+  column: Reference Modulation
+  update: keep
+  description: "Always 128 QAM"
+  expression: '"128 QAM"'
+  kind: text
+  example: "128 QAM"
+
+Max Modulation:
+  column: Max Modulation
+  description: "Site 1 high modulation with a space before QAM"
+  expression: 'REGEX_REPLACE([Link Info.Site 1 High Modulation Mode], "([0-9])(QAM)", "\\1 QAM")'
+  kind: text
+  allow_blank_inputs: true
+  example: "1024QAM -> 1024 QAM"
+
+Protection:
+  column: Protection
+  description: "Protection in the template's wording (see the PROTECTION helper rule)"
+  expression: 'APPLY("PROTECTION", [Link Info.Protection])'
+  kind: text
+  allow_blank_inputs: true
+  example: "4*(1+1SD) -> 4+4 SD"
+
+Frequency Band (GHz):
+  column: Frequency Band (GHz)
+  description: "Frequency band"
+  expression: '[Link Info.Frequency Band(GHz)]'
+  kind: number
+  example: "13"
+
+BW (MHz):
+  column: BW (MHz)
+  description: "Site 1 modulation bandwidth"
+  expression: '[Link Info.Site 1 Modulation Bandwidth(MHz)]'
+  kind: number
+  example: "56"
+
+Polarization:
+  column: Polarization
+  description: "H, V, or XPIC (H+V, H/V, XPIC)"
+  type: patterns
+  input: '[Link Info.Polarization Direction]'
+  patterns:
+    - {match: '^\s*H\s*$', result: 'H'}
+    - {match: '^\s*V\s*$', result: 'V'}
+    - {match: 'H\+V|H/V|XPIC', result: 'XPIC'}
+  default: '@input'
+  kind: text
+  allow_blank_inputs: true
+  example: "H+V -> XPIC"
+
+NE TX Frequency Channel:
+  column: NE TX Frequency Channel
+  description: "TX frequency of this row. Links with several frequencies get one row per frequency; _H/_V suffixes are removed"
+  expression: '[Channel.Near End]'
+  kind: number
+  required: true
+  allow_blank_inputs: true
+  evidence: "main.py wrote this as TEXT. Your template's FE TX Frequency Channel is a VLOOKUP on this cell against numeric channels (Data Lists), which fails for text - so this rule writes a real NUMBER. It is REQUIRED: a link without a TX frequency makes the template's VLOOKUP formulas show #N/A (and it is part of the key used to update existing rows)."
+  example: "12947   (from 12947_H)"
+
+FE TX Frequency Channel:
+  column: FE TX Frequency Channel
+  description: "Far-end TX frequency. In the template this column is normally a VLOOKUP formula, which is kept; this value is used only where the template cell has no formula"
+  expression: '[Channel.Far End]'
+  kind: number
+  allow_blank_inputs: true
+  example: "13213"
+
+Tx Power (dBm):
+  column: Tx Power (dBm)
+  description: "Site 1 TX power"
+  expression: '[Link Info.Site 1 TX Power(dBm)]'
+  kind: number
+  example: "20"
+
+Tx Feeder Loss [dB]:
+  column: Tx Feeder Loss [dB]
+  description: "Site 1 TX loss"
+  expression: '[Link Info.Site 1 TX Loss(dB)]'
+  kind: number
+  example: "0.5"
+
+Rx Feeder Loss [dB]:
+  column: Rx Feeder Loss [dB]
+  description: "Site 1 RX loss"
+  expression: '[Link Info.Site 1 RX Loss(dB)]'
+  kind: number
+  example: "0.5"
+
+# ---------------------------------------------------------------- Link KPIs  (the value listed for the 128 QAM entry)
+Main RSL (dBm):
+  column: Main RSL (dBm)
+  description: "RX signal at the 128 QAM position of the modulation list"
+  expression: 'PICK_AT([Link Info.Site 1 RX Signal(dBm)(All Modulation Mode)], FIND_ITEM([Link Info.All Modulation Mode], "128", "QAM"))'
+  kind: number
+  allow_blank_inputs: true
+  example: "-45.5"
+
+Thermal FDM (dB):
+  column: Thermal FDM (dB)
+  description: "Thermal fade margin at the 128 QAM position"
+  expression: 'PICK_AT([Link Info.Site 1 Thermal Fade Margin(dB)(All Modulation Mode)], FIND_ITEM([Link Info.All Modulation Mode], "128", "QAM"))'
+  kind: number
+  allow_blank_inputs: true
+  example: "32.1"
+
+Effective FDM (dBm):
+  column: Effective FDM (dBm)
+  description: "Same value as Thermal FDM (as main.py)"
+  expression: 'PICK_AT([Link Info.Site 1 Thermal Fade Margin(dB)(All Modulation Mode)], FIND_ITEM([Link Info.All Modulation Mode], "128", "QAM"))'
+  kind: number
+  allow_blank_inputs: true
+  example: "32.1"
+
+RX Threshold:
+  column: RX Threshold
+  description: "Site 1 RX threshold level"
+  expression: '[Link Info.Site 1 RX Threshold Level(dBm)]'
+  kind: number
+  example: "-72"
+
+Annual Rain Availability (%):
+  column: Annual Rain Availability (%)
+  description: "Annual availability at the 128 QAM position"
+  expression: 'PICK_AT([Link Info.Site 1 Annual Availability(%)(All Modulation Mode)], FIND_ITEM([Link Info.All Modulation Mode], "128", "QAM"))'
+  kind: number
+  allow_blank_inputs: true
+  example: "99.9987"
+
+Annual Multipath Availability (%):
+  column: Annual Multipath Availability (%)
+  description: "Site 1 annual multipath availability"
+  expression: '[Link Info.Site 1 Annual Multipath Availability(%)]'
+  kind: number
+  example: "99.9999"
+
+Total Availability (%):
+  column: Total Availability (%)
+  description: "Same value as Annual Rain Availability (as main.py)"
+  expression: 'PICK_AT([Link Info.Site 1 Annual Availability(%)(All Modulation Mode)], FIND_ITEM([Link Info.All Modulation Mode], "128", "QAM"))'
+  kind: number
+  allow_blank_inputs: true
+  example: "99.9987"

@@ -1,0 +1,5 @@
+# YOUR changes to the logic rules (the shipped defaults are in logic_default.yaml).
+# Delete a rule here - or press 'Reset to default' in the app - to get the default back.
+_confirmed:
+  Near End Type: a45133436807
+  Region: 0da62ea6b14a

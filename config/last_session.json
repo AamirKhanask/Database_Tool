@@ -1,0 +1,17 @@
+{
+  "files": {
+    "template": "C:/Users/aamir/Downloads/Database/Files/MW Design Database_All Region-20261110 - Copy.xlsx",
+    "Link Info": "C:/Users/aamir/Downloads/Database/Files/Link Information_2026-11-10 20-58-11.xlsx",
+    "Site Data": "C:/Users/aamir/Downloads/Database/Files/SiteData_2026-11-10 21-20-16.xlsx",
+    "Service Route": "C:/Users/aamir/Downloads/Database/Files/Service_Route_2026-11-10 21-20-52.xlsx"
+  },
+  "output_dir": "C:\\Users\\aamir\\Downloads\\Database\\MWDatabaseFiller\\outputs",
+  "options": {
+    "clear_existing": false,
+    "extend_filter": true,
+    "highlight_flags": true,
+    "strict": false,
+    "full_provenance": true,
+    "verify": true
+  }
+}

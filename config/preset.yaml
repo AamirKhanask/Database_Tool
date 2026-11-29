@@ -1,0 +1,15 @@
+# Which files the tool reads and how they are connected. (Rarely needs changing.)
+template: {title: "Customer template (MW Design Database)", sheet_hint: "MW Design Database"}
+driver: "Link Info"
+driver_key: "Link ID"            # links without a Link ID are skipped
+sources:
+  - {alias: "Link Info",     title: "Link Information file", sheet_hint: "Link"}
+  - {alias: "Site Data",     title: "Site Data file",        sheet_hint: "Site"}
+  - {alias: "Service Route", title: "Service Route file",    sheet_hint: "Service Route"}
+joins:        # exact id first, then the id without R_  (same order as the old tool); duplicates of identical rows are fine
+  - {name: "NE Site",  from: "Link Info", from_labels: ["Site 1 ID"], target: "Site Data",     to_labels: ["Site ID"], normalizer: exact, fallback: site_id, missing: error}
+  - {name: "FE Site",  from: "Link Info", from_labels: ["Site 2 ID"], target: "Site Data",     to_labels: ["Site ID"], normalizer: exact, fallback: site_id, missing: error}
+  - {name: "NE Route", from: "Link Info", from_labels: ["Site 1 ID"], target: "Service Route", to_labels: ["Site ID"], normalizer: exact, fallback: site_id, missing: warn}
+  - {name: "FE Route", from: "Link Info", from_labels: ["Site 2 ID"], target: "Service Route", to_labels: ["Site ID"], normalizer: exact, fallback: site_id, missing: warn}
+expansion: {ref: "Link Info", near: "Site 1 TX Freq(MHz)", far: "Site 2 TX Freq(MHz)"}
+update_keys: ["Vendor Link ID", "NE TX Frequency Channel"]     # identifies an existing template row in "update" mode

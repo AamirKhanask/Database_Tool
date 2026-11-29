@@ -1,0 +1,22 @@
+# Template column -> list on the template's "Data Lists" sheet. Written values are checked against these lists.
+# allow: values that are accepted even though they are not in the list.
+"Vendor": {list: "Vendors"}
+"Region": {list: "Regions"}
+"FON Type": {list: "FON Types"}
+"Near End Type": {list: "Site Types"}
+"Far End Type": {list: "Site Types"}
+"Parallel Links Flag": {list: "Parallel Links FlagS"}
+"Link Function": {list: "Link Function"}
+"NE Antenna Diameter (m)": {list: "Antenna Diameters"}
+"FE Antenna Diameter (m)": {list: "Antenna Diameters"}
+"NE SD Antenna Diameter (m)": {list: "Antenna Diameters", allow: [0, "NA"]}
+"FE SD Antenna Diameter (m)": {list: "Antenna Diameters", allow: [0, "NA"]}
+"Link Type": {list: "Link Types"}
+"Link Aggregation Type": {list: "Aggregation Types"}
+"Reference Modulation": {list: "Modulations"}
+"Max Modulation": {list: "Modulations"}
+"Protection": {list: "Protections"}
+"Frequency Band (GHz)": {list: "Bands"}
+"BW (MHz)": {list: "BW"}
+"Polarization": {list: "Polarizations"}
+"NE TX Frequency Channel": {list: "Channels"}

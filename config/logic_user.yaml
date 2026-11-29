@@ -1,0 +1,12 @@
+# YOUR changes to the logic rules (the shipped defaults are in logic_default.yaml).
+# Delete a rule here - or press 'Reset to default' in the app - to get the default back.
+_confirmed:
+  FE Antenna Tilt: 56bbb3695bbd
+  FE SD Antenna Tilt: ad17b8630253
+  Far End Type: c739cc6c2f88
+  NE Antenna Tilt: d00a0959f5e4
+  NE SD Antenna Tilt: 985dbf3e4798
+  NO SD VALUE: 2c9f171bf096
+  Near End Type: a45133436807
+  Parallel Links Flag: 00e45ba6c889
+  Region: 0da62ea6b14a

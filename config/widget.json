@@ -1,0 +1,39 @@
+{
+  "lat": 33.7214846,
+  "lon": 73.0432883,
+  "place": "Islamabad, Pakistan",
+  "cache": {
+    "temp": 21.5,
+    "feels": 20.5,
+    "humidity": 46,
+    "wind": 5.7,
+    "code": 2,
+    "kind": "partly",
+    "text": "Partly cloudy",
+    "is_day": true,
+    "hi": 21.5,
+    "lo": 11.6,
+    "utc_offset": 18000,
+    "forecast": [
+      {
+        "day": "Mon",
+        "kind": "cloud",
+        "hi": 21.5,
+        "lo": 14.1
+      },
+      {
+        "day": "Tue",
+        "kind": "cloud",
+        "hi": 21.1,
+        "lo": 14.0
+      },
+      {
+        "day": "Wed",
+        "kind": "cloud",
+        "hi": 20.5,
+        "lo": 13.4
+      }
+    ],
+    "fetched": "2026-11-29T13:51:09"
+  }
+}
